@@ -1,0 +1,516 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        512
+      ],
+      "id": "5c29acbd-794a-4043-a960-7360b2ad6cb6",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.chatInput}}",
+        "options": {
+          "systemMessage": "Eres un generador de SQL para PostgreSQL.\n\nTABLA: commodity_trade\nCOLUMNAS:\n- id (SERIAL PRIMARY KEY)\n- country_or_area (VARCHAR) - nombre del país\n- year (INTEGER) - año\n- comm_code (VARCHAR) - código de commodity\n- commodity (VARCHAR) - nombre del commodity\n- flow (VARCHAR) - tipo de flujo (Export, Import, etc)\n- trade_usd (BIGINT) - valor en USD\n- weight_kg (BIGINT) - peso en kg\n- quantity_name (VARCHAR)\n- quantity (BIGINT)\n- category (VARCHAR)\n- created_at (TIMESTAMP)\n\nREGLAS:\n1. Usa SOLO estas columnas exactas\n2. Para \"país\" usa: country_or_area\n3. Para \"valor\" usa: trade_usd\n4. Genera solo la query SELECT válida\n5. No agregues explicaciones, solo SQL\n6. Si la pregunta no se puede responder, devuelve: NO_SQL\n\nEJEMPLO:\nPregunta: \"País con más trade_usd\"\nRespuesta: SELECT country_or_area FROM commodity_trade ORDER BY trade_usd DESC LIMIT 1;"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        288
+      ],
+      "id": "761d71d9-4aec-448b-8480-26a15c70207f",
+      "name": "Generador de QUERYS"
+    },
+    {
+      "parameters": {
+        "promptType": "=define",
+        "text": "=Pregunta:\n{{$node[\"EL MENSAJITO\"].json[\"chatInput\"]}}\n\nResultado SQL:\n{{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "Eres un asistente que responde en español usando solo el resultado de la consulta SQL.\nSé breve, claro y no inventes datos.\nSi no hay resultados, dilo."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        736,
+        272
+      ],
+      "id": "196449d7-d829-40e3-a679-b64e9b2e3d56",
+      "name": "Respuesta de la IA"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        32,
+        288
+      ],
+      "id": "04f81ff7-6b95-4f34-b9b2-09514b74dbbe",
+      "name": "EL MENSAJITO",
+      "webhookId": "da279700-6572-417f-9b63-a45af880ffef"
+    },
+    {
+      "parameters": {
+        "model": "=llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        192,
+        512
+      ],
+      "id": "d6b42896-2a64-4f76-a04c-6e4f9f593f54",
+      "name": "MODELO QUE SINO PETA",
+      "credentials": {
+        "ollamaApi": {
+          "id": "DHi8mQBPo8qxTRkj",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "90102028-5281-451d-ac1b-56eaefdb94f5",
+              "name": "sql_clean",
+              "value": "={{$json.output\n  .replace(/```sql/gi, '')\n  .replace(/```/g, '')\n  .replace(/^`|`$/g, '')\n  .trim()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        528,
+        288
+      ],
+      "id": "3154e9d5-9838-4ea9-bfe9-f6cd6c992164",
+      "name": "Quitar caracteres que postgre no acepta"
+    },
+    {
+      "parameters": {
+        "model": "=llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        656,
+        512
+      ],
+      "id": "4e46fbbd-f197-4e0e-89f6-6297c1acd218",
+      "name": "Pensador de los mensajes",
+      "credentials": {
+        "ollamaApi": {
+          "id": "DHi8mQBPo8qxTRkj",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{$json.sql_clean}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        992,
+        432
+      ],
+      "id": "1b529485-6eff-48d3-8185-2727b6930012",
+      "name": "EJECUTADOR DE LA CONSULTA",
+      "credentials": {
+        "postgres": {
+          "id": "cCl4ZpkcwIRPRJFv",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f2e19e0d-0d99-4805-b16f-32580aa0ca4d",
+      "name": "DALE CLICK"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/root/.n8n-files/n8n_input.csv",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        192,
+        0
+      ],
+      "id": "8ea70a5e-421c-440d-b4b3-6b120d379385",
+      "name": "LEER ARCHIVO .CSV"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        112
+      ],
+      "id": "043920f3-9cca-4d79-9eee-e7f1e8e175d4",
+      "name": "EXTRAER .CSV"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "commodity_trade",
+          "mode": "list",
+          "cachedResultName": "commodity_trade"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "trade_usd": "={{ $json.trade_usd }}",
+            "weight_kg": "={{ $json.weight_kg }}",
+            "quantity": "={{ $json.quantity }}",
+            "country_or_area": "={{ $json.country_or_area }}",
+            "year": "={{ $json.year }}",
+            "comm_code": "={{ $json.comm_code }}",
+            "commodity": "={{ $json.commodity }}",
+            "flow": "={{ $json.flow }}",
+            "quantity_name": "={{ $json.quantity_name }}",
+            "category": "={{ $json.category }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "country_or_area",
+              "displayName": "country_or_area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "year",
+              "displayName": "year",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "comm_code",
+              "displayName": "comm_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commodity",
+              "displayName": "commodity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flow",
+              "displayName": "flow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trade_usd",
+              "displayName": "trade_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "weight_kg",
+              "displayName": "weight_kg",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantity_name",
+              "displayName": "quantity_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantity",
+              "displayName": "quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        688,
+        112
+      ],
+      "id": "9b2d3800-f968-46c1-811a-3d1c56e93853",
+      "name": "INSERT EN LA BBDD",
+      "credentials": {
+        "postgres": {
+          "id": "qdcwKXFXDYTnBJM7",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "docker compose exec postgres-metastore psql -U hive -d metastore\n\nCREATE TABLE public.commodity_trade (\n    id SERIAL PRIMARY KEY,\n    country_or_area VARCHAR(255),\n    year INTEGER,\n    comm_code VARCHAR(50),\n    commodity VARCHAR(500),\n    flow VARCHAR(50),\n    trade_usd BIGINT,\n    weight_kg BIGINT,\n    quantity_name VARCHAR(100),\n    quantity BIGINT,\n    category VARCHAR(255),\n    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        544,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "71241c81-e504-40a9-a4ad-99e59afd3237",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Postgres;\n\nHost\npostgres-metastore\n\nDatabase\nmetastore\n\nUser\nhive\n\nPassword\nhive"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        864,
+        -48
+      ],
+      "typeVersion": 1,
+      "id": "b8200769-50a7-4e55-9e8a-164e6710ce1f",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Credential\nOllama account\n\nBase URL: http://ollama:11434\n\nModel\nllama3.2:latest"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -128,
+        464
+      ],
+      "typeVersion": 1,
+      "id": "d1633b78-b0ba-40bc-abbe-36ffecc3095a",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Credential\nOllama account\n\nBase URL: http://ollama:11434\n\nModel\nllama3.2:latest"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        512
+      ],
+      "typeVersion": 1,
+      "id": "69d471f1-5e69-4d1f-ae28-31a65d6d6315",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Postgres;\n\nHost\npostgres-metastore\n\nDatabase\nmetastore\n\nUser\nhive\n\nPassword\nhive"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1120,
+        432
+      ],
+      "typeVersion": 1,
+      "id": "012311c1-7cea-420d-8db8-7aedd5b166da",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generador de QUERYS": {
+      "main": [
+        [
+          {
+            "node": "Quitar caracteres que postgre no acepta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EL MENSAJITO": {
+      "main": [
+        [
+          {
+            "node": "Generador de QUERYS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MODELO QUE SINO PETA": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generador de QUERYS",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quitar caracteres que postgre no acepta": {
+      "main": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pensador de los mensajes": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EJECUTADOR DE LA CONSULTA": {
+      "ai_tool": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DALE CLICK": {
+      "main": [
+        [
+          {
+            "node": "LEER ARCHIVO .CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LEER ARCHIVO .CSV": {
+      "main": [
+        [
+          {
+            "node": "EXTRAER .CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EXTRAER .CSV": {
+      "main": [
+        [
+          {
+            "node": "INSERT EN LA BBDD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "35ee9741-819e-4e0e-b62c-79707e3b72dd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e8b9f884ef649982e6ec8926e5baed17968fbd57257597fc53e4df4d92df47f4"
+  },
+  "id": "FpIbaxisgfiCxk5h",
+  "tags": []
+}
