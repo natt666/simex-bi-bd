@@ -1,0 +1,110 @@
+services:
+  postgres-metastore:
+    image: postgres:13
+    container_name: postgres-metastore
+    environment:
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD: hive
+      POSTGRES_DB: metastore
+    volumes:
+      - ./volumes/postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hive"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  metastore:
+    image: apache/hive:4.0.0
+    container_name: metastore
+    depends_on:
+      postgres-metastore:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      SKIP_SCHEMA_INIT: "true"
+      SERVICE_OPTS: "-Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres-metastore:5432/metastore -Djavax.jdo.option.ConnectionUserName=hive -Djavax.jdo.option.ConnectionPassword=hive"
+    volumes:
+      - ./postgresql-42.7.1.jar:/opt/hive/lib/postgresql.jar
+    ports:
+      - "9083:9083"
+    command: sh -c "/opt/hive/bin/schematool -dbType postgres -initSchema && /opt/hive/bin/hive --service metastore"
+
+  spark:
+    image: apache/spark:3.5.1
+    container_name: spark
+    user: root
+    environment:
+      - SPARK_MODE=master
+    volumes:
+      - ./datos:/opt/spark/datos
+      - ./volumes/spark-warehouse:/opt/spark/spark-warehouse
+      - ./hive-site.xml:/opt/spark/conf/hive-site.xml
+      - ./init_tables.py:/opt/spark/init_tables.py
+    ports:
+      - "10000:10000"
+      - "8080:8080"
+      - "4040:4040"
+    depends_on:
+      - metastore
+    command: /bin/bash -c "sleep 30 && /opt/spark/sbin/start-thriftserver.sh --master local[*] --hiveconf hive.server2.thrift.port=10000 --hiveconf hive.server2.thrift.bind.host=0.0.0.0 && sleep 10 && /opt/spark/bin/spark-submit /opt/spark/init_tables.py && tail -f /opt/spark/logs/*.out"
+
+  superset:
+    build:
+      context: .
+      dockerfile: Dockerfile.superset
+    container_name: superset
+    ports:
+      - "8088:8088"
+    environment:
+      - SUPERSET_SECRET_KEY=clase_datos_2024
+    depends_on:
+      - spark
+    volumes:
+      - ./volumes/superset_home:/app/superset_home
+    command: /bin/bash -c "mkdir -p /app/superset_home && superset db upgrade && superset fab create-admin --username admin --firstname admin --lastname admin --email admin@admin.com --password admin || true && superset init && /usr/bin/run-server.sh --host 0.0.0.0 --port 8088"
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./volumes/ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: ollama-init
+    depends_on:
+      - ollama
+    restart: "no"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    entrypoint: /bin/bash
+    command: -c "sleep 10 && ollama pull qwen2.5-coder:1.5b"
+    environment:
+      - OLLAMA_HOST=ollama:11434
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    user: root
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=false
+      - N8N_SECURE_COOKIE=false
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
+      - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+      - NODE_OPTIONS=--max-old-space-size=4096
+    depends_on:
+      - ollama
+      - spark
+    volumes:
+      - ./volumes/n8n_data:/home/node/.n8n
+      - ./datos:/root/.n8n-files
+    restart: unless-stopped

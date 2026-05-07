@@ -1,0 +1,450 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        400
+      ],
+      "id": "5f0a3a4f-1e5c-4a39-9dd0-23ebc29a433d",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.chatInput}}",
+        "options": {
+          "systemMessage": "Eres un generador de SQL para PostgreSQL.\nUsa solo la tabla commodity_trade.\nGenera una query SELECT válida.\nSi la pregunta se puede responder, devuelve solo SQL.\nSi falta información, devuelve una SQL de agregación razonable.\nNo devuelvas NO_SQL salvo que sea imposible."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        176
+      ],
+      "id": "cf673821-5119-4eab-b9e7-b12236816dd8",
+      "name": "Generador de QUERYS"
+    },
+    {
+      "parameters": {
+        "promptType": "=define",
+        "text": "=Pregunta:\n{{$node[\"EL MENSAJITO\"].json[\"chatInput\"]}}\n\nResultado SQL:\n{{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "Eres un asistente que responde en español usando solo el resultado de la consulta SQL.\nSé breve, claro y no inventes datos.\nSi no hay resultados, dilo."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        720,
+        160
+      ],
+      "id": "5f7b1d42-84b7-4091-9971-504141df601a",
+      "name": "Respuesta de la IA"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        176
+      ],
+      "id": "5a195cc8-8c2c-4a28-a7ab-f1fea638755a",
+      "name": "EL MENSAJITO",
+      "webhookId": "da279700-6572-417f-9b63-a45af880ffef"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        176,
+        400
+      ],
+      "id": "eea8deb8-c148-4c3b-af6b-015d17ce7162",
+      "name": "MODELO QUE SINO PETA",
+      "credentials": {
+        "ollamaApi": {
+          "id": "fa5FHbonJEywGFq6",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "90102028-5281-451d-ac1b-56eaefdb94f5",
+              "name": "sql_clean",
+              "value": "={{$json.output\n  .replace(/```sql/gi, '')\n  .replace(/```/g, '')\n  .replace(/^`|`$/g, '')\n  .trim()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        512,
+        176
+      ],
+      "id": "5934fe96-3a1d-4120-9943-4d4452e6c2b3",
+      "name": "Quitar caracteres que postgre no acepta"
+    },
+    {
+      "parameters": {
+        "model": "=llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        640,
+        400
+      ],
+      "id": "313ced71-d4c8-42e6-8951-ec7570f15edc",
+      "name": "Pensador de los mensajes",
+      "credentials": {
+        "ollamaApi": {
+          "id": "fa5FHbonJEywGFq6",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{$json.sql_clean}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        976,
+        320
+      ],
+      "id": "0cfb4bd7-e6d1-4800-a233-126687b0f19f",
+      "name": "EJECUTADOR DE LA CONSULTA",
+      "credentials": {
+        "postgres": {
+          "id": "wWvrj0Kbreqgcm3k",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -112
+      ],
+      "id": "44d3efdf-505d-4a80-aaa2-5c233ffca986",
+      "name": "DALE CLICK"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/root/.n8n-files/n8n_input.csv",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        176,
+        -112
+      ],
+      "id": "01e94658-5c36-4e11-93bf-a2460e8a02c2",
+      "name": "LEER ARCHIVO .CSV"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "d67486c9-27ce-4f48-a6e4-500d5afee437",
+      "name": "EXTRAER .CSV"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "commodity_trade",
+          "mode": "list",
+          "cachedResultName": "commodity_trade"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "trade_usd": "={{ $json.trade_usd }}",
+            "weight_kg": "={{ $json.weight_kg }}",
+            "quantity": "={{ $json.quantity }}",
+            "country_or_area": "={{ $json.country_or_area }}",
+            "year": "={{ $json.year }}",
+            "comm_code": "={{ $json.comm_code }}",
+            "commodity": "={{ $json.commodity }}",
+            "flow": "={{ $json.flow }}",
+            "quantity_name": "={{ $json.quantity_name }}",
+            "category": "={{ $json.category }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "country_or_area",
+              "displayName": "country_or_area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "year",
+              "displayName": "year",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "comm_code",
+              "displayName": "comm_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commodity",
+              "displayName": "commodity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flow",
+              "displayName": "flow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trade_usd",
+              "displayName": "trade_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "weight_kg",
+              "displayName": "weight_kg",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantity_name",
+              "displayName": "quantity_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantity",
+              "displayName": "quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        0
+      ],
+      "id": "bd471f14-7398-4494-a679-b42d65e44562",
+      "name": "INSERT EN LA BBDD",
+      "credentials": {
+        "postgres": {
+          "id": "wWvrj0Kbreqgcm3k",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generador de QUERYS": {
+      "main": [
+        [
+          {
+            "node": "Quitar caracteres que postgre no acepta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EL MENSAJITO": {
+      "main": [
+        [
+          {
+            "node": "Generador de QUERYS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MODELO QUE SINO PETA": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generador de QUERYS",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quitar caracteres que postgre no acepta": {
+      "main": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pensador de los mensajes": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EJECUTADOR DE LA CONSULTA": {
+      "ai_tool": [
+        [
+          {
+            "node": "Respuesta de la IA",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DALE CLICK": {
+      "main": [
+        [
+          {
+            "node": "LEER ARCHIVO .CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LEER ARCHIVO .CSV": {
+      "main": [
+        [
+          {
+            "node": "EXTRAER .CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EXTRAER .CSV": {
+      "main": [
+        [
+          {
+            "node": "INSERT EN LA BBDD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "be4e096f-1c6e-4359-8942-f936d471ec62",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cd8e3dbaac2ad4f77338d9b207c0986b4c705665df68d132e1802c91a4feacc"
+  },
+  "id": "dpBhzLaPmLlyImtr",
+  "tags": []
+}
