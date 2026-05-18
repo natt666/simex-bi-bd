@@ -8,6 +8,7 @@ services:
       POSTGRES_USER: hive
       POSTGRES_PASSWORD: hive
       POSTGRES_DB: metastore
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - ./volumes/postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -27,11 +28,11 @@ services:
       DB_DRIVER: postgres
       SKIP_SCHEMA_INIT: "true"
       SERVICE_OPTS: "-Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres-metastore:5432/metastore -Djavax.jdo.option.ConnectionUserName=hive -Djavax.jdo.option.ConnectionPassword=hive"
-    volumes:
-      - ./postgresql-42.7.1.jar:/opt/hive/lib/postgresql.jar
     ports:
       - "9083:9083"
-    command: sh -c "/opt/hive/bin/schematool -dbType postgres -initSchema && /opt/hive/bin/hive --service metastore"
+    volumes:
+      - ./drivers/postgresql.jar:/opt/hive/lib/postgresql.jar
+    command: sh -c "/opt/hive/bin/schematool -dbType postgres -initOrUpgradeSchema && /opt/hive/bin/hive --service metastore"
 
   spark:
     image: apache/spark:3.5.1
@@ -95,7 +96,7 @@ services:
     container_name: n8n
     user: root
     ports:
-      - "5678:5678"
+      - "5679:5678"
     environment:
       - N8N_BASIC_AUTH_ACTIVE=false
       - N8N_SECURE_COOKIE=false

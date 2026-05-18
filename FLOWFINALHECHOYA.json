@@ -15,9 +15,9 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "={{$json.chatInput}}",
+        "text": "={{ $json.text || $json.chatInput || $json.body?.text || 'Pregunta no recibida' }}",
         "options": {
-          "systemMessage": "Eres un generador de SQL para PostgreSQL.\n\nTABLA: commodity_trade\nCOLUMNAS:\n- id (SERIAL PRIMARY KEY)\n- country_or_area (VARCHAR) - nombre del país\n- year (INTEGER) - año\n- comm_code (VARCHAR) - código de commodity\n- commodity (VARCHAR) - nombre del commodity\n- flow (VARCHAR) - tipo de flujo (Export, Import, etc)\n- trade_usd (BIGINT) - valor en USD\n- weight_kg (BIGINT) - peso en kg\n- quantity_name (VARCHAR)\n- quantity (BIGINT)\n- category (VARCHAR)\n- created_at (TIMESTAMP)\n\nREGLAS:\n1. Usa SOLO estas columnas exactas\n2. Para \"país\" usa: country_or_area\n3. Para \"valor\" usa: trade_usd\n4. Genera solo la query SELECT válida\n5. No agregues explicaciones, solo SQL\n6. Si la pregunta no se puede responder, devuelve: NO_SQL\n\nEJEMPLO:\nPregunta: \"País con más trade_usd\"\nRespuesta: SELECT country_or_area FROM commodity_trade ORDER BY trade_usd DESC LIMIT 1;"
+          "systemMessage": "Eres un generador de SQL para PostgreSQL.\n\nTABLA: commodity\nCOLUMNAS:\n- country_or_area (VARCHAR) - nombre del país\n- year (INTEGER) - año\n- comm_code (VARCHAR) - código de commodity\n- commodity (VARCHAR) - nombre del commodity\n- flow (VARCHAR) - tipo de flujo (Export, Import, etc)\n- trade_usd (BIGINT) - valor en USD\n- weight_kg (BIGINT) - peso en kg\n- quantity_name (VARCHAR)\n- quantity (DOUBLE PRECISION)\n- category (VARCHAR)\n\nREGLAS:\n1. Usa SOLO estas columnas exactas\n2. Para \"país\" usa: country_or_area\n3. Para \"valor\" usa: trade_usd\n4. Genera solo la query SELECT válida\n5. No agregues explicaciones, solo SQL\n6. Si la pregunta no se puede responder, devuelve: NO_SQL\n\nEJEMPLO:\nPregunta: \"País con más trade_usd\"\nRespuesta: SELECT country_or_area, SUM(trade_usd) AS total_trade_usd FROM commodity GROUP BY country_or_area ORDER BY total_trade_usd DESC LIMIT 1;"
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
@@ -32,7 +32,7 @@
     {
       "parameters": {
         "promptType": "=define",
-        "text": "=Pregunta:\n{{$node[\"EL MENSAJITO\"].json[\"chatInput\"]}}\n\nResultado SQL:\n{{ JSON.stringify($json) }}",
+        "text": "=Pregunta:\n{{ $json.text || $json.chatInput || 'Pregunta no recibida' }}\n\nResultado SQL:\n{{ JSON.stringify($json) }}",
         "options": {
           "systemMessage": "Eres un asistente que responde en español usando solo el resultado de la consulta SQL.\nSé breve, claro y no inventes datos.\nSi no hay resultados, dilo."
         }
